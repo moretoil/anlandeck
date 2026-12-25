@@ -128,11 +128,11 @@ for path in candidates:
     old_evt_end = "    /// A redraw was requested\n    Redraw,\n}"
     if old_ime_arm in text and old_evt_end in text:
         text = text.replace(old_ime_arm, "", 1)
-        old_end_anchor = "            _ => (),"
-        assert old_end_anchor in text, f"Missing fallback match arm in {path}"
+        old_end_anchor = "            | WindowEvent::ActivationTokenDone { .. } => (),"
+        assert old_end_anchor in text, f"Missing ActivationTokenDone match arm in {path}"
         text = text.replace(
             old_end_anchor,
-            "            WindowEvent::Ime(ime) => (self.callback)(WinitEvent::Ime(ime)),\n            _ => (),",
+            old_end_anchor + "\n            WindowEvent::Ime(ime) => (self.callback)(WinitEvent::Ime(ime)),",
             1,
         )
         text = text.replace(
