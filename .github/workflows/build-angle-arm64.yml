@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: "GitHub Actions runner (ubuntu-24.04-arm for native ARM64, or ubuntu-latest for cross-compile)"
+        description: "GitHub Actions runner (ubuntu-latest uses Chromium's x86_64 Clang to cross-compile arm64)"
         required: false
-        default: "ubuntu-24.04-arm"
+        default: "ubuntu-latest"
         type: choice
         options:
           - ubuntu-24.04-arm
@@ -14,7 +14,7 @@ on:
 
 jobs:
   build-angle:
-    runs-on: ${{ github.event.inputs.runner || 'ubuntu-24.04-arm' }}
+    runs-on: ${{ github.event.inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 90
 
     steps:

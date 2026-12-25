@@ -57,7 +57,6 @@ angle_enable_gl = false
 angle_enable_gles = false
 angle_enable_null = false
 angle_enable_swiftshader = false
-angle_enable_d3d9 = false
 angle_enable_d3d11 = false
 angle_enable_metal = false
 
