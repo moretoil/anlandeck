@@ -70,6 +70,14 @@ new_match = """                WinitEvent::Focus(_) => (),
                 WinitEvent::Ime(ime) => {
                     tracing::info!("niri-ime: {:?}", ime);
                     let ti = state.niri.seat.text_input();
+                    if let Some(kbd) = state.niri.seat.get_keyboard() {
+                        let cur = kbd.current_focus();
+                        if ti.focus() != cur {
+                            ti.leave();
+                            ti.set_focus(cur);
+                            ti.enter();
+                        }
+                    }
                     let mut delivered = false;
                     match ime {
                         Ime::Preedit(text, cursor) => {
@@ -81,6 +89,13 @@ new_match = """                WinitEvent::Focus(_) => (),
                             });
                             if delivered {
                                 ti.done(false);
+                            } else {
+                                ti.enter();
+                                ti.with_focused_text_input(|text_input, _surface| {
+                                    text_input.preedit_string(s.clone(), begin, end);
+                                    text_input.done(0);
+                                    delivered = true;
+                                });
                             }
                             tracing::info!("niri-ime: preedit delivered={} has_focus={}", delivered, ti.focus().is_some());
                         }
@@ -91,6 +106,13 @@ new_match = """                WinitEvent::Focus(_) => (),
                             });
                             if delivered {
                                 ti.done(false);
+                            } else {
+                                ti.enter();
+                                ti.with_focused_text_input(|text_input, _surface| {
+                                    text_input.commit_string(Some(text.clone()));
+                                    text_input.done(0);
+                                    delivered = true;
+                                });
                             }
                             tracing::info!("niri-ime: commit delivered={} has_focus={}", delivered, ti.focus().is_some());
                         }
