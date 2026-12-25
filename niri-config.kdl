@@ -7,7 +7,7 @@ input {
 }
 
 output "winit" {
-    scale 1.5
+    scale 2.0
 }
 
 hotkey-overlay {
@@ -50,6 +50,7 @@ spawn-at-startup "/usr/bin/foot"
 
 binds {
     Mod+Return { spawn "/usr/bin/foot"; }
+    Mod+B { spawn "/usr/local/bin/run-firefox.sh"; }
     Mod+Q { close-window; }
     Mod+Left { focus-column-left; }
     Mod+Right { focus-column-right; }

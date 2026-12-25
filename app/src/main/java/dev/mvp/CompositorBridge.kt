@@ -58,7 +58,6 @@ object CompositorBridge : SurfaceHolder.Callback, Choreographer.FrameCallback {
             if (active) {
                 view.requestFocus()
                 manager.restartInput(view)
-                manager.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
             } else {
                 manager.hideSoftInputFromWindow(view.windowToken, 0)
                 manager.restartInput(view)
@@ -159,6 +158,8 @@ class MainActivity : Activity() {
     private lateinit var audioStatus: TextView
     private lateinit var hintText: TextView
     private lateinit var backPill: TextView
+    private lateinit var imePill: TextView
+    private var imeShown = false
     private var backExpanded = false
 
     @Volatile
@@ -234,10 +235,42 @@ class MainActivity : Activity() {
             }
         }
 
+        imePill = TextView(this).apply {
+            text = "⌨"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            gravity = Gravity.CENTER
+            background = roundedBg(Color.parseColor("#88222834"), 16, Color.parseColor("#55FFFFFF"), 1)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setOnClickListener {
+                val manager = getSystemService(InputMethodManager::class.java)
+                if (imeShown) {
+                    imeShown = false
+                    manager.hideSoftInputFromWindow(surfaceView.windowToken, 0)
+                } else {
+                    imeShown = true
+                    CompositorBridge.onImeEnabled(true)
+                    surfaceView.postDelayed({
+                        surfaceView.requestFocus()
+                        manager.showSoftInput(surfaceView, InputMethodManager.SHOW_IMPLICIT)
+                    }, 60)
+                }
+            }
+        }
+
+        val pillRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(imePill, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                marginEnd = dp(8)
+            })
+            addView(backPill, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        }
+
         sessionView = FrameLayout(this).apply {
             visibility = View.GONE
             addView(surfaceView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-            addView(backPill, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+            addView(pillRow, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
                 gravity = Gravity.TOP or Gravity.END
                 topMargin = dp(14)
                 marginEnd = dp(14)
@@ -293,9 +326,6 @@ class MainActivity : Activity() {
             }
             if (action == MotionEvent.ACTION_DOWN) {
                 requestFocus()
-                if (CompositorBridge.enabled) {
-                    context.getSystemService(InputMethodManager::class.java).showSoftInput(this, 0)
-                }
             }
             val indices = if (action == MotionEvent.ACTION_MOVE) 0 until event.pointerCount
             else event.actionIndex..event.actionIndex
@@ -439,6 +469,7 @@ class MainActivity : Activity() {
 
         val clientScript = File(filesDir, "client.sh")
         val archReady = clientScript.exists() && File(filesDir, "arch/usr/bin/bash").exists()
+        val archFirefoxReady = clientScript.exists() && File(filesDir, "arch/usr/bin/firefox").exists() && File(filesDir, "arch/usr/local/bin/run-firefox.sh").exists()
         val archNiriTabletBin = File(filesDir, "arch/opt/niri-tablet/niri")
         val archNiriReady = clientScript.exists() && (archNiriTabletBin.exists() || File(filesDir, "arch/usr/bin/niri").exists())
         val archNiriLabel = if (archNiriTabletBin.exists()) "niri-tablet" else "niri"
@@ -475,6 +506,28 @@ class MainActivity : Activity() {
                         niriExec,
                         "-c",
                         "/root/.config/niri/config.kdl"
+                    ),
+                    waitForSurfaceMs = 400
+                )
+            },
+            cardGap
+        )
+
+        inner.addView(
+            createCard(
+                "Arch Firefox",
+                if (archFirefoxReady) "原生 Wayland Firefox · ANGLE/Turnip 零拷贝" else "需先在 Arch 安装 firefox 与 run-firefox.sh",
+                "#FF7139",
+                if (archFirefoxReady) "启动" else "未就绪"
+            ) {
+                launchFullscreenClient(
+                    "arch-firefox",
+                    listOf(
+                        "/system/bin/sh",
+                        clientScript.absolutePath,
+                        "arch",
+                        "/usr/local/bin/run-firefox.sh",
+                        "https://www.baidu.com"
                     ),
                     waitForSurfaceMs = 400
                 )
@@ -753,6 +806,7 @@ class MainActivity : Activity() {
         handler.removeCallbacks(collapseBack)
         stopActiveProcess()
         CompositorBridge.clearFrame()
+        imeShown = false
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(surfaceView.windowToken, 0)
         surfaceView.visibility = View.GONE
         sessionView.visibility = View.GONE

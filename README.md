@@ -111,3 +111,16 @@ AAudio 低延迟播放流（应用退后台自动暂停，回前台恢复）。
 - **MatePad 11（`2560×1600 @ 120 Hz`）实测**：
   - `Arch niri-tablet` 卡片优先启动 `/opt/niri-tablet/niri`，走 `MvpVk: zero-copy dmabuf->AHB active (2560x1600 fmt=DrmFourcc(XR24))`（`misses=2 cached=2`，`wait=18–28us submit=128–135us`）；
   - 物理 3 指手势已正常捕获（`entering recognizing phase with 3 slots` / `multi-finger gesture owns the touch stream`），手势动画 **`87.5–90.8 FPS`**。
+
+## 嵌套 `niri-tablet` 触控修正、IME 桥接与 `Firefox`
+
+- **触控 Y 对齐与 `ACTION_UP` 清理**：
+  - `build-niri-tablet-arm64.sh` 自动补丁 `niri v26.04`（`output.name() == "winit"` 使用 `Transform::Normal`）与 `smithay @ ff5fa7d`（`location.y / size.height`），`wl_touch` 与 `wl_pointer` 逐像素对齐，Firefox 标签页 `×` 一击关闭；
+  - `wayland-core/src/state.rs` 已移除 `ACTION_UP` 时多余的 `t.motion(...)`。
+- **嵌套 IME 桥接 + 手动 `⌨` 开关**：
+  - `smithay` 补丁转发 `WindowEvent::Ime` 并放行无 `zwp_input_method_v2` 守护进程时的 `text_input_v3` 请求；`niri` 补丁同步 `text_input` 焦点并转发 `Preedit` / `Commit`（`with_active_text_input` 优先，兜底 `ti.enter() + with_focused_text_input` + `done(0)`），实测 `commit delivered=true has_focus=true`。
+  - `CompositorBridge.kt` 已移除点击/焦点自动 `showSoftInput`，仅通过右上角 **`⌨` 按钮**手动弹出/收起微信输入法，避免误遮挡画面。
+- **原生 Wayland `Firefox 162.0.2`**：
+  - `client.sh` 补充 `-b "$rootfs/dev/shm:/dev/shm"`；
+  - `run-firefox.sh` 注入 `GLYCIN_DISABLE_SANDBOX=i-know-the-risks`、`MOZ_SHM_NO_SEALS=1`、`MOZ_FAKE_NO_SANDBOX=1`、ANGLE-on-Vulkan 零拷贝环境，并自动写入 `browser.uidensity=2`（Touch 触控密度）；
+  - `niri-config.kdl` 设为 `output "winit" { scale 2.0 }`（`1280×800` 逻辑视口）并绑定 `Alt+B` 启动 Firefox。

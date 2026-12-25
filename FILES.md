@@ -61,6 +61,7 @@ mvp/
 ├── build-angle-arm64.sh
 ├── build-niri-tablet-arm64.sh
 ├── niri-config.kdl
+├── run-firefox.sh
 ├── vkwrap.c
 ├── client.sh
 ├── smoke.ps1
@@ -129,7 +130,8 @@ mvp/
 | `prepare-arch-arm64.sh` / `deploy-arch-arm64.ps1` | `arm64-v8a` Arch Linux ARM（`glibc`）+ Turnip KGSL + 隔离 ANGLE（含自动编译 `/opt/angle/libvulkan.so.1`）准备与部署脚本 |
 | `build-angle-arm64.sh` / `.github/workflows/build-angle-arm64.yml` | CI 交叉编译 `aarch64` Linux glibc + Wayland WSI + Vulkan 版 ANGLE 独立动态库脚本与工作流 |
 | `build-niri-tablet-arm64.sh` / `.github/workflows/build-niri-tablet-arm64.yml` | CI 原生 ARM64 编译 `GGEZUS/niri-tablet` 补丁版 `niri` 的脚本与工作流 |
-| `niri-config.kdl` | 嵌套 `niri-tablet` 默认配置（`output "winit" { scale 1.5 }`、3/4 指手势、自动拉起 `foot`） |
+| `niri-config.kdl` | 嵌套 `niri-tablet` 默认配置（`output "winit" { scale 2.0 }`、3/4 指手势、自动拉起 `foot`、`Alt+B` 启动 Firefox） |
+| `run-firefox.sh` | 原生 Wayland Firefox 启动脚本（`/dev/shm`、PRoot 沙箱/`glycin` 兼容、ANGLE/Turnip 零拷贝、Touch 密度） |
 | `vkwrap.c` | 隔离编译至 `/opt/angle/libvulkan.so.1` 的轻量 Vulkan 转发封装，拦截 ANGLE 的 `dlopen` 查找并过滤 `VK_KHR_display` |
 | `client.sh` | 应用私有目录内启动 PRoot + Alpine 客户端（默认启动 `foot`）的入口脚本，自动绑定 `run/wayland-0` 与 `audio.sock` 并加载 Termux `proot` `loader` / `LD_LIBRARY_PATH` |
 | `smoke.ps1` / `audio-test.ps1` | MuMu 模拟器上的快速冒烟测试与音频测试脚本 |

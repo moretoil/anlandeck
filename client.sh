@@ -56,5 +56,5 @@ if [ -r /system/fonts/NotoSansCJK-Regular.ttc ]; then
     mkdir -p "$rootfs/usr/share/fonts/android"
     set -- -b /system/fonts:/usr/share/fonts/android "$@"
 fi
-exec proot -v "${PROOT_VERBOSE:-0}" -0 -r "$rootfs" -b /dev -b /proc -b /sys \
+exec proot -v "${PROOT_VERBOSE:-0}" -0 -r "$rootfs" -b /dev -b "$rootfs/dev/shm:/dev/shm" -b /proc -b /sys \
     -b "$runtime:$guest" -w /root "$@"
