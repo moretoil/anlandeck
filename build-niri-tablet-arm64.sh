@@ -70,20 +70,29 @@ new_match = """                WinitEvent::Focus(_) => (),
                 WinitEvent::Ime(ime) => {
                     tracing::info!("niri-ime: {:?}", ime);
                     let ti = state.niri.seat.text_input();
+                    let mut delivered = false;
                     match ime {
                         Ime::Preedit(text, cursor) => {
                             let s = if text.is_empty() { None } else { Some(text) };
                             let (begin, end) = cursor.map(|(a, b)| (a as i32, b as i32)).unwrap_or((0, 0));
                             ti.with_active_text_input(|text_input, _surface| {
                                 text_input.preedit_string(s.clone(), begin, end);
+                                delivered = true;
                             });
-                            ti.done(false);
+                            if delivered {
+                                ti.done(false);
+                            }
+                            tracing::info!("niri-ime: preedit delivered={} has_focus={}", delivered, ti.focus().is_some());
                         }
                         Ime::Commit(text) => {
                             ti.with_active_text_input(|text_input, _surface| {
                                 text_input.commit_string(Some(text.clone()));
+                                delivered = true;
                             });
-                            ti.done(false);
+                            if delivered {
+                                ti.done(false);
+                            }
+                            tracing::info!("niri-ime: commit delivered={} has_focus={}", delivered, ti.focus().is_some());
                         }
                         _ => (),
                     }
@@ -98,6 +107,35 @@ text = text.replace(old_init, new_init, 1)
 
 open(path, "w", encoding="utf-8").write(text)
 print("  -> Patched src/backend/winit.rs for nested IME forwarding")
+PY
+
+echo "==> Patching niri src/niri.rs to sync text_input focus with keyboard focus..."
+python3 - "$WORK_DIR/niri/src/niri.rs" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path, "r", encoding="utf-8").read()
+
+old_imp = "use smithay::wayland::text_input::TextInputManagerState;"
+new_imp = "use smithay::wayland::text_input::{TextInputManagerState, TextInputSeat};"
+assert old_imp in text, "Failed to locate TextInputManagerState import in src/niri.rs"
+text = text.replace(old_imp, new_imp, 1)
+
+old_focus = """            self.niri.keyboard_focus.clone_from(&focus);
+            keyboard.set_focus(self, focus.into_surface(), SERIAL_COUNTER.next_serial());"""
+new_focus = """            self.niri.keyboard_focus.clone_from(&focus);
+            keyboard.set_focus(self, focus.into_surface(), SERIAL_COUNTER.next_serial());
+            let ti = self.niri.seat.text_input();
+            let new_ti_focus = keyboard.current_focus();
+            if ti.focus() != new_ti_focus {
+                ti.leave();
+                ti.set_focus(new_ti_focus);
+                ti.enter();
+            }"""
+assert old_focus in text, "Failed to locate keyboard.set_focus block in src/niri.rs"
+text = text.replace(old_focus, new_focus, 1)
+
+open(path, "w", encoding="utf-8").write(text)
+print("  -> Patched src/niri.rs for text_input focus sync")
 PY
 
 echo "==> Fetching crates..."
