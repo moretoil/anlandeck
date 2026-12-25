@@ -54,18 +54,64 @@ open(path, "w", encoding="utf-8").write(text.replace(old, new, 1))
 print("  -> Patched compute_absolute_location in src/input/mod.rs successfully")
 PY
 
+echo "==> Patching niri nested winit IME bridge (src/backend/winit.rs)..."
+python3 - "$WORK_DIR/niri/src/backend/winit.rs" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path, "r", encoding="utf-8").read()
+
+old_import = "use smithay::wayland::presentation::Refresh;"
+new_import = "use smithay::wayland::presentation::Refresh;\nuse smithay::wayland::text_input::TextInputSeat;\nuse smithay::reexports::winit::event::Ime;"
+assert old_import in text, "Failed to locate Refresh import in src/backend/winit.rs"
+text = text.replace(old_import, new_import, 1)
+
+old_match = "                WinitEvent::Focus(_) => (),"
+new_match = """                WinitEvent::Focus(_) => (),
+                WinitEvent::Ime(ime) => {
+                    let ti = state.niri.seat.text_input();
+                    match ime {
+                        Ime::Preedit(text, cursor) => {
+                            let s = if text.is_empty() { None } else { Some(text) };
+                            let (begin, end) = cursor.map(|(a, b)| (a as i32, b as i32)).unwrap_or((0, 0));
+                            ti.with_active_text_input(|text_input, _surface| {
+                                text_input.preedit_string(s.clone(), begin, end);
+                            });
+                            ti.done(false);
+                        }
+                        Ime::Commit(text) => {
+                            ti.with_active_text_input(|text_input, _surface| {
+                                text_input.commit_string(Some(text.clone()));
+                            });
+                            ti.done(false);
+                        }
+                        _ => (),
+                    }
+                }"""
+assert old_match in text, "Failed to locate WinitEvent::Focus match in src/backend/winit.rs"
+text = text.replace(old_match, new_match, 1)
+
+old_init = "    pub fn init(&mut self, niri: &mut Niri) {"
+new_init = "    pub fn init(&mut self, niri: &mut Niri) {\n        self.backend.window().set_ime_allowed(true);"
+assert old_init in text, "Failed to locate Winit::init in src/backend/winit.rs"
+text = text.replace(old_init, new_init, 1)
+
+open(path, "w", encoding="utf-8").write(text)
+print("  -> Patched src/backend/winit.rs for nested IME forwarding")
+PY
+
 echo "==> Fetching crates..."
 # Match PKGBUILD: unset flags so rustc/lld doesn't break linking libspa's static C shim.
 unset CFLAGS CXXFLAGS LDFLAGS RUSTFLAGS
 cargo fetch --locked
 
-echo "==> Patching smithay winit Touch Y divisor (size.width -> size.height)..."
+echo "==> Patching smithay winit Touch Y divisor + WindowEvent::Ime forwarding..."
 python3 - <<'PY'
 import glob, os
 cargo_home = os.environ.get("CARGO_HOME", os.path.expanduser("~/.cargo"))
 candidates = glob.glob(os.path.join(cargo_home, "git", "checkouts", "smithay-*", "*", "src", "backend", "winit", "mod.rs"))
 candidates += glob.glob(os.path.join(cargo_home, "registry", "src", "*", "smithay-*", "src", "backend", "winit", "mod.rs"))
 patched = 0
+ime_patched = 0
 for path in candidates:
     text = open(path, "r", encoding="utf-8").read()
     for old, new in [
@@ -77,9 +123,30 @@ for path in candidates:
             text = text.replace(old, new)
             patched += count
             print(f"  -> Patched {count} occurrence(s) of {old!r} in {path}")
-    if patched > 0:
+
+    old_ime_arm = "            | WindowEvent::Ime(_)"
+    old_evt_end = "    /// A redraw was requested\n    Redraw,\n}"
+    if old_ime_arm in text and old_evt_end in text:
+        text = text.replace(old_ime_arm, "", 1)
+        old_end_anchor = "            _ => (),"
+        assert old_end_anchor in text, f"Missing fallback match arm in {path}"
+        text = text.replace(
+            old_end_anchor,
+            "            WindowEvent::Ime(ime) => (self.callback)(WinitEvent::Ime(ime)),\n            _ => (),",
+            1,
+        )
+        text = text.replace(
+            old_evt_end,
+            "    /// An IME event occurred.\n    Ime(winit::event::Ime),\n\n    /// A redraw was requested\n    Redraw,\n}",
+            1,
+        )
+        ime_patched += 1
+        print(f"  -> Patched WindowEvent::Ime forwarding in {path}")
+
+    if patched > 0 or ime_patched > 0:
         open(path, "w", encoding="utf-8").write(text)
-assert patched > 0, f"No smithay winit/mod.rs occurrences patched! Checked: {candidates}"
+assert patched > 0, f"No smithay winit/mod.rs touch Y occurrences patched! Checked: {candidates}"
+assert ime_patched > 0, f"No smithay winit/mod.rs IME forwarding patched! Checked: {candidates}"
 PY
 
 echo "==> Building niri-tablet (release)..."
