@@ -68,6 +68,7 @@ text = text.replace(old_import, new_import, 1)
 old_match = "                WinitEvent::Focus(_) => (),"
 new_match = """                WinitEvent::Focus(_) => (),
                 WinitEvent::Ime(ime) => {
+                    tracing::info!("niri-ime: {:?}", ime);
                     let ti = state.niri.seat.text_input();
                     match ime {
                         Ime::Preedit(text, cursor) => {
@@ -147,6 +148,25 @@ for path in candidates:
         open(path, "w", encoding="utf-8").write(text)
 assert patched > 0, f"No smithay winit/mod.rs touch Y occurrences patched! Checked: {candidates}"
 assert ime_patched > 0, f"No smithay winit/mod.rs IME forwarding patched! Checked: {candidates}"
+
+# Allow text_input_v3 requests even when no zwp_input_method_v2 daemon is running inside the guest.
+ti_candidates = glob.glob(os.path.join(cargo_home, "git", "checkouts", "smithay-*", "*", "src", "wayland", "text_input", "text_input_handle.rs"))
+ti_candidates += glob.glob(os.path.join(cargo_home, "registry", "src", "*", "smithay-*", "src", "wayland", "text_input", "text_input_handle.rs"))
+ti_patched = 0
+old_guard = """        // Discard requests without any active input method instance.
+        if !data.input_method_handle.has_instance() {
+            debug!("discarding text-input request without IME running");
+            return;
+        }"""
+new_guard = """        // Allow text-input requests even without a zwp_input_method_v2 daemon (nested winit IME bridge)."""
+for path in ti_candidates:
+    text = open(path, "r", encoding="utf-8").read()
+    if old_guard in text:
+        text = text.replace(old_guard, new_guard, 1)
+        open(path, "w", encoding="utf-8").write(text)
+        ti_patched += 1
+        print(f"  -> Patched has_instance() guard in {path}")
+assert ti_patched > 0, f"No smithay text_input_handle.rs patched! Checked: {ti_candidates}"
 PY
 
 echo "==> Building niri-tablet (release)..."
