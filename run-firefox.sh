@@ -24,16 +24,15 @@ export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/turnip_kgsl_icd.json
 # Keep Firefox profile inside container /root/.mozilla (avoid tmpfs issues)
 export HOME="${HOME:-/root}"
 
-# Enable native Touch UI density (2 = touch) in every existing profile
-for prof in "$HOME"/.mozilla/firefox/*.default* /root/.mozilla/firefox/*.default*; do
+# Enable native Touch UI density (2 = touch) and touch scrolling in every profile (XDG + legacy paths)
+for prof in "$HOME"/.config/mozilla/firefox/*.default* "$HOME"/.mozilla/firefox/*.default* /root/.config/mozilla/firefox/*.default* /root/.mozilla/firefox/*.default*; do
     if [ -d "$prof" ]; then
-        touch "$prof/user.js"
-        grep -q 'browser.uidensity' "$prof/user.js" 2>/dev/null || \
-            printf 'user_pref("browser.uidensity", 2);\n' >> "$prof/user.js"
-        grep -q 'apz.allow_zooming' "$prof/user.js" 2>/dev/null || \
-            printf 'user_pref("apz.allow_zooming", true);\n' >> "$prof/user.js"
-        grep -q 'dom.w3c_touch_events.enabled' "$prof/user.js" 2>/dev/null || \
-            printf 'user_pref("dom.w3c_touch_events.enabled", 1);\n' >> "$prof/user.js"
+        cat > "$prof/user.js" <<'EOF'
+user_pref("browser.uidensity", 2);
+user_pref("dom.w3c_touch_events.enabled", 1);
+user_pref("apz.allow_zooming", true);
+user_pref("ui.click_hold_context_menus.delay", 800);
+EOF
     fi
 done
 

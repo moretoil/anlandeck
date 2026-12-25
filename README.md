@@ -116,7 +116,7 @@ AAudio 低延迟播放流（应用退后台自动暂停，回前台恢复）。
 
 - **触控 Y 对齐与 `ACTION_UP` 清理**：
   - `build-niri-tablet-arm64.sh` 自动补丁 `niri v26.04`（`output.name() == "winit"` 使用 `Transform::Normal`）与 `smithay @ ff5fa7d`（`location.y / size.height`），`wl_touch` 与 `wl_pointer` 逐像素对齐，Firefox 标签页 `×` 一击关闭；
-  - `wayland-core/src/state.rs` 已移除 `ACTION_UP` 时多余的 `t.motion(...)`。
+  - `wayland-core/src/state.rs` 已移除 `ACTION_UP` 时多余的 `t.motion(...)` 及触控双发 `wl_pointer` 拖拽模拟，保留纯 `wl_touch`（Firefox 单指平滑滚动不选中文字、标签页 `×` 一击关闭）。
 - **嵌套 IME 桥接 + 手动 `⌨` 开关**：
   - `smithay` 补丁转发 `WindowEvent::Ime` 并放行无 `zwp_input_method_v2` 守护进程时的 `text_input_v3` 请求；`niri` 补丁同步 `text_input` 焦点并转发 `Preedit` / `Commit`（`with_active_text_input` 优先，兜底 `ti.enter() + with_focused_text_input` + `done(0)`），实测 `commit delivered=true has_focus=true`。
   - `CompositorBridge.kt` 已移除点击/焦点自动 `showSoftInput`，仅通过右上角 **`⌨` 按钮**手动弹出/收起微信输入法，避免误遮挡画面。

@@ -1,8 +1,8 @@
 use smithay::{
     delegate_output, output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
     wayland::output::OutputHandler,
-    input::{pointer::{ButtonEvent, MotionEvent}, touch, keyboard::FilterResult},
-    backend::input::{ButtonState, KeyState},
+    input::{touch, keyboard::FilterResult},
+    backend::input::KeyState,
     utils::SERIAL_COUNTER,
 };
 impl OutputHandler for App {}
@@ -253,7 +253,6 @@ pub struct App {
 
     seat: Seat<Self>,
     output: Output,
-    pointer_id: Option<i32>,
     scale: i32,
     dma: DmabufState,
     size: (i32,i32),
@@ -294,7 +293,7 @@ impl App {
             shm_state: ShmState::new::<Self>(&dh, vec![]),
             data_device_state: DataDeviceState::new::<Self>(&dh),
             ime: Ime::default(),
-            seat, output, pointer_id: None, scale: 1,
+            seat, output, scale: 1,
             seat_state,
             dma,
             size: (0,0), start: Instant::now(), pending: vec![], evicted: vec![], frame: None, dirty: false,
@@ -366,17 +365,6 @@ impl App {
                 _ => {}
             }
         }
-        if action==0 && self.pointer_id.is_none() { self.pointer_id=Some(id); }
-        if self.pointer_id!=Some(id) && action!=3 { return; }
-        if let Some(p) = self.seat.get_pointer() {
-            if action!=3 { p.motion(self,focus,&MotionEvent{location,serial,time}); }
-            if action!=2 && self.pointer_id.is_some() {
-                let state=if action==0 { ButtonState::Pressed } else { ButtonState::Released };
-                p.button(self,&ButtonEvent{serial:SERIAL_COUNTER.next_serial(),time,button:0x110,state});
-                if action!=0 { self.pointer_id=None; }
-            }
-            p.frame(self);
-        }
     }
 
     pub fn touch_frame(&mut self) {
@@ -387,7 +375,6 @@ impl App {
 
     pub fn clear(&mut self, window: Option<&mut crate::Window>) {
         self.ime.focus(None);
-        self.pointer_id = None;
         if let Some(FrameBuffer::Dmabuf { buffer, .. }) = self.frame.take() {
             buffer.release();
         }
