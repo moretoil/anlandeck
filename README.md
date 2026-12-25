@@ -100,3 +100,14 @@ AAudio 低延迟播放流（应用退后台自动暂停，回前台恢复）。
 - **MatePad 11（`2560×1600 @ 120 Hz`）实测**：
   - `Arch vkcube (3D 零拷贝)`：`MvpVk` 异步 3× `AHardwareBuffer` + `VkFence`，稳定 **`120.0 FPS`**。
   - `Arch glmark2 (ANGLE)`：OpenGL ES 3.2 → ANGLE → Turnip Adreno 650 → `zwp_linux_dmabuf_v1`，**`glmark2 Score: 116`（`FPS: 117`, `8.619 ms`）**，`hits #960 / misses=4 / cached=3`，退出零泄漏。
+
+## 嵌套 `niri-tablet` 平板桌面（多指手势 + 零拷贝）
+
+- **CI 构建**：`build-niri-tablet-arm64.sh` + `.github/workflows/build-niri-tablet-arm64.yml`（在 `ubuntu-24.04-arm` 原生 ARM64 runner 上拉取 `GGEZUS/niri-tablet` 的 20 个补丁并基于 `niri-wm/niri` 对应 tag 编译，导出 `.tools/niri-tablet-ci/niri-tablet-arm64.tar.gz`）。
+- **一键部署**：`./deploy-arch-arm64.ps1 -Serial <serial>` 会自动解压 `/opt/niri-tablet/`（保留 Arch 官方 `/usr/bin/niri` 作为回退）、拷贝 `niri-config.kdl` 到 `/root/.config/niri/config.kdl`，并在存在 `libdisplay-info.so.4` 时建立 `/usr/lib/libdisplay-info.so.1` 兼容软链接。
+- **手势与输入链路**：
+  - `wayland-core` 已实现原子 `wl_touch.frame` 批处理（`nativeOnTouchFrame()`），保证 3/4 指手势的并发触控槽位在同一帧送达；
+  - `niri-config.kdl` 适配 MatePad 11（`output "winit" { scale 1.5 }`），启用 3 指横滑切列 / 3 指点击最大化 / 4 指点击总览（再点或点窗口退出）/ 4 指上下滑全屏与关闭窗口，未绑定边缘滑动以避开 HarmonyOS 边缘返回。
+- **MatePad 11（`2560×1600 @ 120 Hz`）实测**：
+  - `Arch niri-tablet` 卡片优先启动 `/opt/niri-tablet/niri`，走 `MvpVk: zero-copy dmabuf->AHB active (2560x1600 fmt=DrmFourcc(XR24))`（`misses=2 cached=2`，`wait=18–28us submit=128–135us`）；
+  - 物理 3 指手势已正常捕获（`entering recognizing phase with 3 slots` / `multi-finger gesture owns the touch stream`），手势动画 **`87.5–90.8 FPS`**。

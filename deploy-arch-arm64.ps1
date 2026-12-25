@@ -86,7 +86,24 @@ rm -f /tmp/vkwrap.c
         Device shell "cat $stage/build-vkwrap.sh | run-as dev.mvp sh -c 'cat > files/arch/tmp/build-vkwrap.sh && chmod 700 files/arch/tmp/build-vkwrap.sh'; run-as dev.mvp sh files/client.sh arch /usr/bin/bash /tmp/build-vkwrap.sh"
     }
 
-    Device shell "run-as dev.mvp ls -lh files/arch/usr/lib/libvulkan_freedreno_kgsl.so files/arch/usr/share/vulkan/icd.d/turnip_kgsl_icd.json files/arch/opt/angle/libvulkan.so.1 2>/dev/null || true"
+    # Deploy niri-tablet binary + config + libdisplay-info.so.1 compatibility symlink
+    $niriTar = "$PSScriptRoot/.tools/niri-tablet-ci/niri-tablet-arm64.tar.gz"
+    if (Test-Path $niriTar) {
+        Device push $niriTar "$stage/niri-tablet-arm64.tar.gz"
+        Device shell "run-as dev.mvp sh -c 'mkdir -p files/arch/opt/niri-tablet && tar -xzf $stage/niri-tablet-arm64.tar.gz -C files/arch/opt/niri-tablet && chmod 755 files/arch/opt/niri-tablet/niri'"
+    } else {
+        Write-Warning "Skipping niri-tablet extract: $niriTar not found."
+    }
+
+    $niriCfg = "$PSScriptRoot/niri-config.kdl"
+    if (Test-Path $niriCfg) {
+        Device push $niriCfg "$stage/niri-config.kdl"
+        Device shell "cat $stage/niri-config.kdl | run-as dev.mvp sh -c 'mkdir -p files/arch/root/.config/niri && cat > files/arch/root/.config/niri/config.kdl'"
+    }
+
+    Device shell "run-as dev.mvp sh -c 'if test -e files/arch/usr/lib/libdisplay-info.so.4; then ln -sf libdisplay-info.so.4 files/arch/usr/lib/libdisplay-info.so.1; fi'"
+
+    Device shell "run-as dev.mvp ls -lh files/arch/usr/lib/libvulkan_freedreno_kgsl.so files/arch/usr/share/vulkan/icd.d/turnip_kgsl_icd.json files/arch/opt/angle/libvulkan.so.1 files/arch/opt/niri-tablet/niri files/arch/root/.config/niri/config.kdl 2>/dev/null || true"
 } finally {
     Device shell "rm -rf $stage"
 }

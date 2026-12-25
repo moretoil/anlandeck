@@ -1,4 +1,4 @@
-// Minimal nested niri config for MatePad 11 (2560x1600 @ 120Hz)
+// Nested niri-tablet config for MatePad 11 (2560x1600 @ 120Hz)
 input {
     keyboard {
         xkb {}
@@ -22,6 +22,25 @@ layout {
         width 3
         active-color "#7fc8ff"
         inactive-color "#505050"
+    }
+}
+
+gestures {
+    show-touch-points "gestures"
+
+    touchscreen-swipe {
+        fingers 3
+        horizontal-swipe "move-view"
+        tap             { maximize-column; }
+        tap-more        { toggle-overview; }
+        swipe-more-up   { fullscreen-window; }
+        swipe-more-down { close-window; }
+        hold {
+            left  { move-column-left; }
+            right { move-column-right; }
+            up    { move-window-to-workspace-up; }
+            down  { move-window-to-workspace-down; }
+        }
     }
 }
 
