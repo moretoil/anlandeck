@@ -38,11 +38,9 @@ if [[ -f build/install-build-deps.sh ]]; then
     fi
 fi
 
-# 4. Install arm64 sysroot when cross-compiling from x86_64
-if [[ "$(uname -m)" != "aarch64" ]]; then
-    echo "==> Cross-compiling from $(uname -m) to arm64; installing Debian arm64 sysroot"
-    python3 build/linux/sysroot_scripts/install-sysroot.py --arch=arm64
-fi
+# 4. Always install the Debian arm64 sysroot (GN defaults to use_sysroot = true even on arm64)
+echo "==> Installing Debian arm64 sysroot"
+python3 build/linux/sysroot_scripts/install-sysroot.py --arch=arm64
 
 # 5. Configure GN for standalone glibc Wayland + Vulkan ANGLE
 mkdir -p out/Release
