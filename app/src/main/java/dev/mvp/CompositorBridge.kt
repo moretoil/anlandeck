@@ -40,6 +40,7 @@ object CompositorBridge : SurfaceHolder.Callback, Choreographer.FrameCallback {
     external fun clearFrame()
     external fun audioForeground(active: Boolean)
     external fun nativeOnTouch(action: Int, pointerId: Int, x: Float, y: Float)
+    external fun nativeOnTouchFrame()
     external fun nativeOnKey(keyCode: Int, isDown: Boolean)
     external fun nativeOnCommitText(text: String)
     external fun nativeOnPreedit(text: String, cursorBegin: Int, cursorEnd: Int)
@@ -301,6 +302,9 @@ class MainActivity : Activity() {
             for (i in indices) {
                 CompositorBridge.nativeOnTouch(action, event.getPointerId(i), event.getX(i), event.getY(i))
             }
+            if (action == MotionEvent.ACTION_MOVE) {
+                CompositorBridge.nativeOnTouchFrame()
+            }
             return true
         }
 
@@ -435,6 +439,9 @@ class MainActivity : Activity() {
 
         val clientScript = File(filesDir, "client.sh")
         val archReady = clientScript.exists() && File(filesDir, "arch/usr/bin/bash").exists()
+        val archNiriTabletBin = File(filesDir, "arch/opt/niri-tablet/niri")
+        val archNiriReady = clientScript.exists() && (archNiriTabletBin.exists() || File(filesDir, "arch/usr/bin/niri").exists())
+        val archNiriLabel = if (archNiriTabletBin.exists()) "niri-tablet" else "niri"
         val archVkReady = clientScript.exists() && File(filesDir, "arch/usr/bin/vkcube").exists()
         val archGlReady = clientScript.exists() && File(filesDir, "arch/usr/bin/glmark2-es2-wayland").exists()
         val shmTest = File(filesDir, "shm-test")
@@ -444,6 +451,36 @@ class MainActivity : Activity() {
         val guestPcmTest = File(filesDir, "rootfs/usr/local/bin/pcm-test")
         val pcmReady = directPcmTest.exists() || (clientScript.exists() && guestPcmTest.exists())
         val dmabufReady = dmabufTest.exists() && turnipBin.exists()
+
+        inner.addView(
+            createCard(
+                "Arch niri-tablet",
+                if (archNiriReady) "嵌套 $archNiriLabel 平板桌面 + foot · ANGLE/Turnip 零拷贝" else "需先在 Arch 安装 niri",
+                "#2DD4BF",
+                if (archNiriReady) "启动" else "未就绪"
+            ) {
+                val niriExec = if (archNiriTabletBin.exists()) "/opt/niri-tablet/niri" else "/usr/bin/niri"
+                launchFullscreenClient(
+                    "arch-niri",
+                    listOf(
+                        "/system/bin/sh",
+                        clientScript.absolutePath,
+                        "arch",
+                        "/usr/bin/env",
+                        "LD_LIBRARY_PATH=/opt/angle",
+                        "ANGLE_DEFAULT_PLATFORM=vulkan",
+                        "VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/turnip_kgsl_icd.json",
+                        "VK_DRIVER_FILES=/usr/share/vulkan/icd.d/turnip_kgsl_icd.json",
+                        "WINIT_UNIX_BACKEND=wayland",
+                        niriExec,
+                        "-c",
+                        "/root/.config/niri/config.kdl"
+                    ),
+                    waitForSurfaceMs = 400
+                )
+            },
+            cardGap
+        )
 
         inner.addView(
             createCard(

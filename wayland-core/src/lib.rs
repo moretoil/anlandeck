@@ -167,6 +167,7 @@ enum Command {
     Ime(Edit),
     Surface(Option<Window>, i32, i32),
     Touch(i32,i32,f32,f32),
+    TouchFrame,
     Key(u32,bool),
     Clear,
     Vsync,
@@ -198,6 +199,7 @@ fn run(path: String, rx: channel::Channel<Command>, vm:jni::JavaVM, bridge:jni::
             }
         }
         Event::Msg(Command::Touch(a,id,x,y)) => server.app.touch(a,id,x,y),
+        Event::Msg(Command::TouchFrame) => server.app.touch_frame(),
         Event::Msg(Command::Key(code,down)) => server.app.key(code,down),
         Event::Msg(Command::Ime(edit)) => server.app.ime.deliver(edit),
         Event::Msg(Command::Clear) => server.app.clear(server.window.as_mut()),
@@ -270,6 +272,11 @@ fn send(command: Command) {
 pub extern "system" fn Java_dev_mvp_CompositorBridge_nativeOnTouch(
     _: JNIEnv, _: JObject, action:i32, id:i32, x:f32, y:f32,
 ) { send(Command::Touch(action,id,x,y)); }
+
+#[no_mangle]
+pub extern "system" fn Java_dev_mvp_CompositorBridge_nativeOnTouchFrame(
+    _: JNIEnv, _: JObject,
+) { send(Command::TouchFrame); }
 
 #[no_mangle]
 pub extern "system" fn Java_dev_mvp_CompositorBridge_nativeOnKey(

@@ -349,17 +349,24 @@ impl App {
         let slot = Some(id as u32).into();
         if let Some(t) = self.seat.get_touch() {
             match action {
-                0 => t.down(self,focus.clone(),&touch::DownEvent{slot,location,serial,time}),
+                0 => {
+                    t.down(self,focus.clone(),&touch::DownEvent{slot,location,serial,time});
+                    t.frame(self);
+                }
                 1 => {
                     // Android UP carries a final position, wl_touch.up only carries the slot.
                     t.motion(self,focus.clone(),&touch::MotionEvent{slot,location,time});
                     t.up(self,&touch::UpEvent{slot,serial,time});
+                    t.frame(self);
                 }
+                // Batch all pointers in ACTION_MOVE into one wl_touch.frame via touch_frame().
                 2 => t.motion(self,focus.clone(),&touch::MotionEvent{slot,location,time}),
-                3 => t.cancel(self),
+                3 => {
+                    t.cancel(self);
+                    t.frame(self);
+                }
                 _ => {}
             }
-            t.frame(self);
         }
         if action==0 && self.pointer_id.is_none() { self.pointer_id=Some(id); }
         if self.pointer_id!=Some(id) && action!=3 { return; }
@@ -371,6 +378,12 @@ impl App {
                 if action!=0 { self.pointer_id=None; }
             }
             p.frame(self);
+        }
+    }
+
+    pub fn touch_frame(&mut self) {
+        if let Some(t) = self.seat.get_touch() {
+            t.frame(self);
         }
     }
 

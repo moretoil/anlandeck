@@ -1,0 +1,49 @@
+name: Build niri-tablet arm64 (native)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-niri-tablet:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git curl ca-certificates pkg-config clang libclang-dev build-essential patch \
+            libudev-dev libgbm-dev libxkbcommon-dev libinput-dev \
+            libdbus-1-dev libsystemd-dev libseat-dev libdisplay-info-dev \
+            libpango1.0-dev libcairo2-dev libpipewire-0.3-dev \
+            libwayland-dev libdrm-dev libpixman-1-dev libglib2.0-dev
+
+      - name: Setup Rust toolchain (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry and git deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+          key: cargo-niri-tablet-${{ runner.arch }}-${{ hashFiles('build-niri-tablet-arm64.sh') }}
+          restore-keys: |
+            cargo-niri-tablet-${{ runner.arch }}-
+
+      - name: Build niri-tablet (aarch64)
+        run: |
+          chmod +x build-niri-tablet-arm64.sh
+          bash build-niri-tablet-arm64.sh
+
+      - name: Upload niri-tablet artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: niri-tablet-arm64
+          path: dist/niri-tablet-arm64.tar.gz
+          retention-days: 30
