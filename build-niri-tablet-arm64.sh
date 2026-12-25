@@ -39,30 +39,19 @@ python3 - "$WORK_DIR/niri/src/input/mod.rs" <<'PY'
 import sys
 path = sys.argv[1]
 text = open(path, "r", encoding="utf-8").read()
-old = """        } else if let Some(output) = mapped_output {
-            let geo = self.niri.global_space.output_geometry(output).unwrap();
-            (
-                geo.to_f64(),
-                true,
-                1. / output.current_scale().fractional_scale(),
-                output.current_transform(),
-            )"""
-new = """        } else if let Some(output) = mapped_output {
-            let geo = self.niri.global_space.output_geometry(output).unwrap();
-            let transform = if output.name() == "winit" {
-                Transform::Normal
-            } else {
-                output.current_transform()
-            };
-            (
-                geo.to_f64(),
-                true,
-                1. / output.current_scale().fractional_scale(),
-                transform,
-            )"""
-assert old in text, "Failed to locate mapped_output transform block in src/input/mod.rs"
+old = """        let output_geo = self.niri.global_space.output_geometry(output).unwrap();
+        let transform = output.current_transform();
+        let size = transform.invert().transform_size(output_geo.size);"""
+new = """        let output_geo = self.niri.global_space.output_geometry(output).unwrap();
+        let transform = if output.name() == "winit" {
+            Transform::Normal
+        } else {
+            output.current_transform()
+        };
+        let size = transform.invert().transform_size(output_geo.size);"""
+assert old in text, "Failed to locate compute_absolute_location transform block in src/input/mod.rs"
 open(path, "w", encoding="utf-8").write(text.replace(old, new, 1))
-print("  -> Patched src/input/mod.rs successfully")
+print("  -> Patched compute_absolute_location in src/input/mod.rs successfully")
 PY
 
 echo "==> Fetching crates..."
