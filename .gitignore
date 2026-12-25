@@ -1,0 +1,11 @@
+/target/
+/.gradle/
+/.kotlin/
+/app/build/
+/app/src/main/jniLibs/
+/.tools/
+/third_party/xkbcommon/
+/local.properties
+/build-tools/
+/platform-tools/
+/licenses/

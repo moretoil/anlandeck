@@ -1,0 +1,4 @@
+default xkb_types "basic" {
+    type "ONE_LEVEL" { modifiers=None; map[None]=Level1; };
+    type "TWO_LEVEL" { modifiers=Shift; map[Shift]=Level2; };
+};

@@ -1,0 +1,6 @@
+default xkb_compatibility "basic" {
+    interpret Shift_L { action=SetMods(modifiers=Shift); };
+    interpret Shift_R { action=SetMods(modifiers=Shift); };
+    interpret Control_L { action=SetMods(modifiers=Control); };
+    interpret Control_R { action=SetMods(modifiers=Control); };
+};

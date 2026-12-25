@@ -1,0 +1,43 @@
+name: Build ANGLE arm64 (Wayland + Vulkan)
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "GitHub Actions runner (ubuntu-24.04-arm for native ARM64, or ubuntu-latest for cross-compile)"
+        required: false
+        default: "ubuntu-24.04-arm"
+        type: choice
+        options:
+          - ubuntu-24.04-arm
+          - ubuntu-latest
+
+jobs:
+  build-angle:
+    runs-on: ${{ github.event.inputs.runner || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install base prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git python3 curl ca-certificates pkg-config \
+            libwayland-dev wayland-protocols libvulkan-dev \
+            libxkbcommon-dev libx11-dev libxext-dev libdrm-dev \
+            ninja-build clang lld
+
+      - name: Build ANGLE (libEGL.so + libGLESv2.so)
+        run: |
+          chmod +x build-angle-arm64.sh
+          bash build-angle-arm64.sh
+
+      - name: Upload ANGLE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: angle-arm64-wayland-vulkan
+          path: dist/angle-arm64-wayland-vulkan.tar.gz
+          retention-days: 30
