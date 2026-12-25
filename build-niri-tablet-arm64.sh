@@ -68,13 +68,17 @@ candidates += glob.glob(os.path.join(cargo_home, "registry", "src", "*", "smitha
 patched = 0
 for path in candidates:
     text = open(path, "r", encoding="utf-8").read()
-    old = "let y = position.y / size.width as f64;"
-    if old in text:
-        count = text.count(old)
-        text = text.replace(old, "let y = position.y / size.height as f64;")
+    for old, new in [
+        ("let y = location.y / size.width as f64;", "let y = location.y / size.height as f64;"),
+        ("let y = position.y / size.width as f64;", "let y = position.y / size.height as f64;"),
+    ]:
+        if old in text:
+            count = text.count(old)
+            text = text.replace(old, new)
+            patched += count
+            print(f"  -> Patched {count} occurrence(s) of {old!r} in {path}")
+    if patched > 0:
         open(path, "w", encoding="utf-8").write(text)
-        print(f"  -> Patched {count} occurrence(s) in {path}")
-        patched += count
 assert patched > 0, f"No smithay winit/mod.rs occurrences patched! Checked: {candidates}"
 PY
 
