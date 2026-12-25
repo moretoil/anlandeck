@@ -86,3 +86,17 @@ AAudio 低延迟播放流（应用退后台自动暂停，回前台恢复）。
      - `adb -s <serial> shell "/system/bin/device_config put activity_manager max_phantom_processes 2147483647"`
      - Android 12+/14 也可在开发者选项中开启「停用子进程限制」。
    - HarmonyOS / 国产 ROM 还需在电池管理中将 `dev.mvp` 设为「允许后台高耗电 / 不优化」。
+
+
+## Arch Linux ARM（`glibc`）+ Turnip KGSL + ANGLE 零拷贝加速
+
+除了默认 Alpine 环境外，`files/arch/` 并行提供 Arch Linux ARM（`glibc`）容器，用于跑通真实 Vulkan 与 OpenGL ES 3.2 3D 零拷贝应用：
+
+- **部署与固化**：
+  - WSL：`bash prepare-arch-arm64.sh`（将硬链接转为软链接并剔除 `/dev` 设备节点，生成 `.tools/arch-arm64/arch-android.tgz`）。
+  - CI 构建 ANGLE：`build-angle-arm64.sh`（通过 `.github/workflows/build-angle-arm64.yml` 在 `ubuntu-latest` 交叉编译，导出 `angle-arm64-wayland-vulkan.tar.gz` 到 `.tools/angle-ci/`）。
+  - Windows PowerShell：`./deploy-arch-arm64.ps1 -Serial <serial>`（自动部署 Arch rootfs、`turnip_kgsl_icd.json`、镜像源/PRoot 安全配置、`/opt/angle/` 隔离库，并在容器内自动用 `vkwrap.c` 编译 `/opt/angle/libvulkan.so.1`）。
+- **为何需要 `vkwrap.c`**：ANGLE 通过 `dlopen("libvulkan.so.1")` + `dlsym` 动态解析 Vulkan，常规 `LD_PRELOAD` 无法拦截；在 `/opt/angle/` 下放置转发封装库 `libvulkan.so.1`（透传 `/usr/lib/libvulkan.so.1` 并过滤 `VK_KHR_display`）可避免 Turnip KGSL 初始化返回 `Internal Vulkan error (-3)`。
+- **MatePad 11（`2560×1600 @ 120 Hz`）实测**：
+  - `Arch vkcube (3D 零拷贝)`：`MvpVk` 异步 3× `AHardwareBuffer` + `VkFence`，稳定 **`120.0 FPS`**。
+  - `Arch glmark2 (ANGLE)`：OpenGL ES 3.2 → ANGLE → Turnip Adreno 650 → `zwp_linux_dmabuf_v1`，**`glmark2 Score: 116`（`FPS: 117`, `8.619 ms`）**，`hits #960 / misses=4 / cached=3`，退出零泄漏。

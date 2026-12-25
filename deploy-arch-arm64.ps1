@@ -52,7 +52,41 @@ grep -q '^DisableSandbox' /etc/pacman.conf || sed -i '/^\[options\]/a DisableSan
     [System.IO.File]::WriteAllText($tmpSetup, ($setupSh -replace "`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))
     Device push $tmpSetup "$stage/configure-pacman.sh"
     Device shell "cat $stage/configure-pacman.sh | run-as dev.mvp sh -c 'cat > files/arch/tmp/configure-pacman.sh && chmod 700 files/arch/tmp/configure-pacman.sh'; run-as dev.mvp sh files/client.sh arch /usr/bin/bash /tmp/configure-pacman.sh"
-    Device shell "run-as dev.mvp ls -lh files/arch/usr/lib/libvulkan_freedreno_kgsl.so files/arch/usr/share/vulkan/icd.d/turnip_kgsl_icd.json"
+
+    # Deploy isolated ANGLE (Vulkan + Wayland WSI) and compile vkwrap libvulkan.so.1 if tarball/compiler available
+    $angleTar = "$PSScriptRoot/.tools/angle-ci/angle-arm64-wayland-vulkan.tar.gz"
+    if (Test-Path $angleTar) {
+        Device push $angleTar "$stage/angle-arm64-wayland-vulkan.tar.gz"
+        Device shell "run-as dev.mvp sh -c 'mkdir -p files/arch/opt/angle && tar -xzf $stage/angle-arm64-wayland-vulkan.tar.gz -C files/arch/opt/angle && ln -sf libEGL.so files/arch/opt/angle/libEGL.so.1 && ln -sf libGLESv2.so files/arch/opt/angle/libGLESv2.so.2'"
+    } else {
+        Write-Warning "Skipping ANGLE tarball extract: $angleTar not found."
+    }
+
+    $vkwrapSrc = "$PSScriptRoot/vkwrap.c"
+    if (Test-Path $vkwrapSrc) {
+        Device push $vkwrapSrc "$stage/vkwrap.c"
+        Device shell "cat $stage/vkwrap.c | run-as dev.mvp sh -c 'mkdir -p files/arch/opt/angle files/arch/tmp && cat > files/arch/tmp/vkwrap.c'"
+        $compileSh = @'
+#!/usr/bin/bash
+set -euo pipefail
+CC=/usr/bin/aarch64-unknown-linux-gnu-gcc
+if [ ! -x "$CC" ]; then
+    CC="$(command -v gcc || true)"
+fi
+if [ -z "$CC" ] || [ ! -f /usr/include/vulkan/vulkan.h ]; then
+    echo "WARN: gcc or vulkan-headers missing; install them in Arch and re-run to build /opt/angle/libvulkan.so.1"
+    exit 0
+fi
+"$CC" -shared -fPIC -O2 -Wl,-soname,libvulkan.so.1 /tmp/vkwrap.c -ldl -o /opt/angle/libvulkan.so.1
+rm -f /tmp/vkwrap.c
+'@
+        $tmpCompile = "$PSScriptRoot/.tools/arch-arm64/build-vkwrap.sh"
+        [System.IO.File]::WriteAllText($tmpCompile, ($compileSh -replace "`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))
+        Device push $tmpCompile "$stage/build-vkwrap.sh"
+        Device shell "cat $stage/build-vkwrap.sh | run-as dev.mvp sh -c 'cat > files/arch/tmp/build-vkwrap.sh && chmod 700 files/arch/tmp/build-vkwrap.sh'; run-as dev.mvp sh files/client.sh arch /usr/bin/bash /tmp/build-vkwrap.sh"
+    }
+
+    Device shell "run-as dev.mvp ls -lh files/arch/usr/lib/libvulkan_freedreno_kgsl.so files/arch/usr/share/vulkan/icd.d/turnip_kgsl_icd.json files/arch/opt/angle/libvulkan.so.1 2>/dev/null || true"
 } finally {
     Device shell "rm -rf $stage"
 }

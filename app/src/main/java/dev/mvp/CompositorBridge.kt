@@ -463,14 +463,26 @@ class MainActivity : Activity() {
 
         inner.addView(
             createCard(
-                "Arch glmark2 (Zink)",
-                if (archGlReady) "OpenGL ES 3.2 on Turnip Vulkan 1.3 (dmabuf 零拷贝)" else "需先安装 glmark2",
+                "Arch glmark2 (ANGLE)",
+                if (archGlReady) "OpenGL ES 3.2 on ANGLE/Turnip Vulkan 1.3 (dmabuf 零拷贝)" else "需先安装 glmark2",
                 "#FB923C",
                 if (archGlReady) "启动" else "未就绪"
             ) {
                 launchFullscreenClient(
                     "arch-glmark2",
-                    listOf("/system/bin/sh", clientScript.absolutePath, "arch", "/usr/bin/env", "ZINK_DEBUG=sync", "MESA_VK_WSI_PRESENT_MODE=mailbox", "/usr/bin/glmark2-es2-wayland", "-b", "texture", "--fullscreen"),
+                    listOf(
+                        "/system/bin/sh",
+                        clientScript.absolutePath,
+                        "arch",
+                        "/usr/bin/env",
+                        "LD_LIBRARY_PATH=/opt/angle",
+                        "ANGLE_DEFAULT_PLATFORM=vulkan",
+                        "VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/turnip_kgsl_icd.json",
+                        "VK_DRIVER_FILES=/usr/share/vulkan/icd.d/turnip_kgsl_icd.json",
+                        "/usr/bin/glmark2-es2-wayland",
+                        "-b", "texture",
+                        "--fullscreen"
+                    ),
                     waitForSurfaceMs = 400
                 )
             },

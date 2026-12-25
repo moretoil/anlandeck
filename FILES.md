@@ -56,6 +56,10 @@ mvp/
 ├── deploy-alpine.ps1
 ├── prepare-alpine-arm64.sh
 ├── deploy-alpine-arm64.ps1
+├── prepare-arch-arm64.sh
+├── deploy-arch-arm64.ps1
+├── build-angle-arm64.sh
+├── vkwrap.c
 ├── client.sh
 ├── smoke.ps1
 ├── audio-test.ps1
@@ -120,6 +124,9 @@ mvp/
 | `build.sh` | 一键调用 `cargo-ndk` 编译 Rust `.so` 并执行 Gradle `assembleDebug` |
 | `prepare-alpine.sh` / `deploy-alpine.ps1` | `x86_64`（MuMu 模拟器）PRoot + Alpine 镜像准备与部署脚本 |
 | `prepare-alpine-arm64.sh` / `deploy-alpine-arm64.ps1` | `arm64-v8a`（真机）Termux 补丁版 `proot` + Alpine 3.22.8 镜像准备与一键部署脚本 |
+| `prepare-arch-arm64.sh` / `deploy-arch-arm64.ps1` | `arm64-v8a` Arch Linux ARM（`glibc`）+ Turnip KGSL + 隔离 ANGLE（含自动编译 `/opt/angle/libvulkan.so.1`）准备与部署脚本 |
+| `build-angle-arm64.sh` / `.github/workflows/build-angle-arm64.yml` | CI 交叉编译 `aarch64` Linux glibc + Wayland WSI + Vulkan 版 ANGLE 独立动态库脚本与工作流 |
+| `vkwrap.c` | 隔离编译至 `/opt/angle/libvulkan.so.1` 的轻量 Vulkan 转发封装，拦截 ANGLE 的 `dlopen` 查找并过滤 `VK_KHR_display` |
 | `client.sh` | 应用私有目录内启动 PRoot + Alpine 客户端（默认启动 `foot`）的入口脚本，自动绑定 `run/wayland-0` 与 `audio.sock` 并加载 Termux `proot` `loader` / `LD_LIBRARY_PATH` |
 | `smoke.ps1` / `audio-test.ps1` | MuMu 模拟器上的快速冒烟测试与音频测试脚本 |
 | `README.md` | 构建、部署与真机排查说明（含 Phantom Process Killer 处理） |
