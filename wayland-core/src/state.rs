@@ -354,8 +354,6 @@ impl App {
                     t.frame(self);
                 }
                 1 => {
-                    // Android UP carries a final position, wl_touch.up only carries the slot.
-                    t.motion(self,focus.clone(),&touch::MotionEvent{slot,location,time});
                     t.up(self,&touch::UpEvent{slot,serial,time});
                     t.frame(self);
                 }

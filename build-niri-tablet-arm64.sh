@@ -34,10 +34,62 @@ for p in "${PATCHES[@]}"; do
     patch -Np1 < "$p"
 done
 
-echo "==> Fetching crates and building niri-tablet (release)..."
+echo "==> Patching niri nested winit touch transform (avoid vertical flip)..."
+python3 - "$WORK_DIR/niri/src/input/mod.rs" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path, "r", encoding="utf-8").read()
+old = """        } else if let Some(output) = mapped_output {
+            let geo = self.niri.global_space.output_geometry(output).unwrap();
+            (
+                geo.to_f64(),
+                true,
+                1. / output.current_scale().fractional_scale(),
+                output.current_transform(),
+            )"""
+new = """        } else if let Some(output) = mapped_output {
+            let geo = self.niri.global_space.output_geometry(output).unwrap();
+            let transform = if output.name() == "winit" {
+                Transform::Normal
+            } else {
+                output.current_transform()
+            };
+            (
+                geo.to_f64(),
+                true,
+                1. / output.current_scale().fractional_scale(),
+                transform,
+            )"""
+assert old in text, "Failed to locate mapped_output transform block in src/input/mod.rs"
+open(path, "w", encoding="utf-8").write(text.replace(old, new, 1))
+print("  -> Patched src/input/mod.rs successfully")
+PY
+
+echo "==> Fetching crates..."
 # Match PKGBUILD: unset flags so rustc/lld doesn't break linking libspa's static C shim.
 unset CFLAGS CXXFLAGS LDFLAGS RUSTFLAGS
 cargo fetch --locked
+
+echo "==> Patching smithay winit Touch Y divisor (size.width -> size.height)..."
+python3 - <<'PY'
+import glob, os
+cargo_home = os.environ.get("CARGO_HOME", os.path.expanduser("~/.cargo"))
+candidates = glob.glob(os.path.join(cargo_home, "git", "checkouts", "smithay-*", "*", "src", "backend", "winit", "mod.rs"))
+candidates += glob.glob(os.path.join(cargo_home, "registry", "src", "*", "smithay-*", "src", "backend", "winit", "mod.rs"))
+patched = 0
+for path in candidates:
+    text = open(path, "r", encoding="utf-8").read()
+    old = "let y = position.y / size.width as f64;"
+    if old in text:
+        count = text.count(old)
+        text = text.replace(old, "let y = position.y / size.height as f64;")
+        open(path, "w", encoding="utf-8").write(text)
+        print(f"  -> Patched {count} occurrence(s) in {path}")
+        patched += count
+assert patched > 0, f"No smithay winit/mod.rs occurrences patched! Checked: {candidates}"
+PY
+
+echo "==> Building niri-tablet (release)..."
 cargo build --frozen --release
 
 BIN="$WORK_DIR/niri/target/release/niri"
